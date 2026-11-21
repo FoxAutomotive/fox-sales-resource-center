@@ -1,0 +1,19 @@
+[
+  {
+    "id": "sales-playbook",
+    "name": "FOX AUTOMOTIVE SALES PLAYBOOK",
+    "description": "Practical sales training and quick-reference guides covering the Fox Automotive sales process, from the first customer interaction through delivery, follow-up, and long-term success."
+  },
+  {
+    "id": "sales-training",
+    "name": "Sales Training"
+  },
+  {
+    "id": "forms-documents",
+    "name": "Forms & Documents"
+  },
+  {
+    "id": "quick-reference",
+    "name": "Quick Reference"
+  }
+]

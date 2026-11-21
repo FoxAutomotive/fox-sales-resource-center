@@ -77,14 +77,15 @@ test("Only published resources form category listings; future categories require
   assert.deepEqual(
     resourceGroups(next).map((g) => [g.name, g.resources.length]),
     [
-      ["FOX AUTOMOTIVE SALES PLAYBOOK", 10],
-      ["Sales Training", 1],
+      ["FOX AUTOMOTIVE SALES PLAYBOOK", 11],
       ["FOX TEAM AI TRAINING", 2],
+      ["Phone System", 1],
     ],
   );
   next.resources.push({
     ...template,
     id: "check-request",
+    group: undefined,
     category: "forms-documents",
     title: "Check request",
   });
@@ -92,9 +93,9 @@ test("Only published resources form category listings; future categories require
   assert.deepEqual(
     resourceGroups(next).map((g) => [g.name, g.resources.length]),
     [
-      ["FOX AUTOMOTIVE SALES PLAYBOOK", 10],
-      ["Sales Training", 1],
+      ["FOX AUTOMOTIVE SALES PLAYBOOK", 11],
       ["FOX TEAM AI TRAINING", 2],
+      ["Phone System", 1],
       ["Forms & Documents", 1],
     ],
   );
@@ -147,9 +148,9 @@ test("Resource rendering escapes content and keeps speaker labels, notes and acc
 
 // Fingerprints of the ten original, unmodified Markdown files from the supplied ZIP.
 test("all approved quick-guide source bytes and ordering are preserved", () => {
-  const guides = resourceGroups(data).find(
-    (g) => g.id === "sales-playbook",
-  ).resources;
+  const guides = resourceGroups(data)
+    .find((g) => g.id === "sales-playbook")
+    .resources.filter((r) => r.moduleNumber);
   assert.deepEqual(
     guides.map((r) => r.moduleNumber),
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -194,16 +195,27 @@ test("Full salesperson PDFs retain supplied ZIP bytes and leave all Quick Guides
     report.files.reduce((sum, file) => sum + file.pages, 0),
     68,
   );
+  const legacyCategories = JSON.parse(
+    readFileSync(
+      new URL("./fixtures-resource-legacy-categories.json", import.meta.url),
+    ),
+  );
   const preserved = {
-    ...data,
-    categories: data.categories.filter((c) => c.id !== "fox-team-ai-training"),
+    schemaVersion: data.schemaVersion,
+    categories: legacyCategories,
     resources: data.resources
-      .filter((r) => r.category !== "fox-team-ai-training")
-      .map((r) =>
-        Object.fromEntries(
-          Object.entries(r).filter(([key]) => key !== "fullTraining"),
-        ),
-      ),
+      .filter((r) => r.group === "sales-playbook")
+      .map((r) => {
+        const original = Object.fromEntries(
+          Object.entries(r).filter(
+            ([key]) =>
+              !["fullTraining", "group", "keywords", "type"].includes(key),
+          ),
+        );
+        original.category =
+          r.id === "inbound-sales-calls" ? "sales-training" : "sales-playbook";
+        return original;
+      }),
   };
   assert.equal(
     createHash("sha256").update(JSON.stringify(preserved)).digest("hex"),
@@ -248,7 +260,7 @@ test("AI training originals use safe local PDF/PNG links; missing originals stay
   );
   assert.ok(
     resourceGroups(data).findIndex((g) => g.id === group.id) >
-      resourceGroups(data).findIndex((g) => g.id === "sales-training"),
+      resourceGroups(data).findIndex((g) => g.id === "sales-playbook"),
   );
   const training = data.resources.find(
     (r) => r.id === "fox-team-ai-training-02",
@@ -300,4 +312,85 @@ test("AI training originals use safe local PDF/PNG links; missing originals stay
   assert.deepEqual(validateResources(next), []);
   missing.published = true;
   assert.ok(validateResources(next).length > 0);
+});
+
+test("Resources categories, groups and cross-category keyword search do not duplicate training modules", () => {
+  assert.deepEqual(
+    data.categories.map((c) => c.name),
+    ["Training", "Quick Guides", "Forms & Documents"],
+  );
+  assert.deepEqual(
+    resourceGroups(data, { category: "training" }).map((g) => [
+      g.id,
+      g.resources.length,
+    ]),
+    [
+      ["sales-playbook", 11],
+      ["fox-team-ai-training", 2],
+    ],
+  );
+  const standalone = resourceGroups(data, { category: "quick-guides" }).flatMap(
+    (g) => g.resources,
+  );
+  assert.equal(standalone.length, 1);
+  assert.equal(standalone[0].id, "smartcomm-uc-mobile-quick-start");
+  assert.ok(standalone.every((r) => !r.moduleNumber));
+  assert.deepEqual(resourceGroups(data, { category: "forms-documents" }), []);
+  assert.deepEqual(
+    resourceGroups(data, { category: "training", query: "poly" }).flatMap((g) =>
+      g.resources.map((r) => r.id),
+    ),
+    ["smartcomm-uc-mobile-quick-start"],
+  );
+  assert.deepEqual(
+    new Set(resourceGroups(data, { query: "calls" }).map((g) => g.category)),
+    new Set(["training", "quick-guides"]),
+  );
+  assert.equal(
+    resourceGroups(data, { query: "AI" }).flatMap((g) => g.resources).length,
+    2,
+  );
+  assert.deepEqual(
+    resourceGroups(data, { query: "nonexistent-token-zzzz" }),
+    [],
+  );
+  const next = structuredClone(data);
+  next.resources.push({
+    ...standalone[0],
+    id: "draft-poly-fixture",
+    published: false,
+  });
+  assert.equal(
+    resourceGroups(next, { query: "poly" }).flatMap((g) => g.resources).length,
+    1,
+  );
+  const phone = readFileSync(
+    new URL(`../${standalone[0].file}`, import.meta.url),
+  );
+  assert.equal(
+    createHash("sha256").update(phone).digest("hex"),
+    "4bb7379f4e51cf8941094f43a4485cceb1bc6fd778f754174d2be488b168ae25",
+  );
+  assert.match(trainingDocumentHTML(standalone[0]), /View Quick Guide/);
+});
+
+test("Resource validation rejects mismatched grouping, unsafe documents, invalid types and keywords", () => {
+  for (const mutate of [
+    (d) => d.groups.push(d.groups[0]),
+    (d) => (d.groups[0].category = "missing"),
+    (d) => (d.resources[0].group = "phone-system"),
+    (d) => (d.resources[0].keywords = "not-an-array"),
+    (d) =>
+      (d.resources.at(-1).file = "assets/resources/quick-guides/../escape.pdf"),
+    (d) => (d.resources.at(-1).file = "javascript:alert(1)"),
+    (d) => (d.resources.at(-1).type = "script"),
+    (d) =>
+      (d.resources.at(-1).content = [
+        { type: "paragraph", text: "Not the original PDF" },
+      ]),
+  ]) {
+    const next = structuredClone(data);
+    mutate(next);
+    assert.ok(validateResources(next).length > 0);
+  }
 });

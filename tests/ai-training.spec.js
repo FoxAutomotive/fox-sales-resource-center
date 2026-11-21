@@ -6,7 +6,7 @@ const data = JSON.parse(
 );
 const training = data.resources.find((r) => r.id === "fox-team-ai-training-02");
 const trainings = data.resources.filter(
-  (r) => r.category === "fox-team-ai-training",
+  (r) => r.group === "fox-team-ai-training",
 );
 const hashes = {
   "fox-team-ai-training-01":
@@ -23,7 +23,6 @@ for (const width of [1280, 390]) {
     await page.goto("./#/resources");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "FOX AUTOMOTIVE SALES PLAYBOOK",
-      "Sales Training",
       "FOX TEAM AI TRAINING",
     ]);
     await expect(

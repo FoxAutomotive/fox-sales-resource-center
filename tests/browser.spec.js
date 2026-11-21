@@ -1662,7 +1662,6 @@ for (const width of [1280, 390]) {
     ).toHaveText("Resources");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "FOX AUTOMOTIVE SALES PLAYBOOK",
-      "Sales Training",
       "FOX TEAM AI TRAINING",
     ]);
     await page
@@ -1813,10 +1812,10 @@ test("Resources expands from manifest data, hides drafts and supports direct lin
     route.fulfill({ json: data }),
   );
   await page.goto("./#/resources");
+  await page
+    .getByRole("tab", { name: "Forms & Documents", exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    "FOX AUTOMOTIVE SALES PLAYBOOK",
-    "Sales Training",
-    "FOX TEAM AI TRAINING",
     "Forms & Documents",
   ]);
   await expect(page.getByText("Unpublished training")).toHaveCount(0);
@@ -1916,9 +1915,10 @@ for (const width of [1280, 390]) {
         exact: true,
       }),
     });
-    await expect(section.locator("article h3")).toHaveText(
-      guides.map((r) => r.title),
-    );
+    await expect(section.locator("article h3")).toHaveText([
+      ...guides.map((r) => r.title),
+      data.resources.find((r) => r.id === "inbound-sales-calls").title,
+    ]);
     await expect(
       section.getByRole("link", { name: "Read Quick Guide", exact: true }),
     ).toHaveCount(10);

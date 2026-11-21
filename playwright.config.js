@@ -5,6 +5,7 @@ export default defineConfig({
     "browser.spec.js",
     "training-pdfs.spec.js",
     "ai-training.spec.js",
+    "resources-library.spec.js",
     "chevrolet-guides.spec.js",
   ],
   fullyParallel: true,

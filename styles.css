@@ -3563,3 +3563,58 @@ button.text-link {
     break-inside: avoid;
   }
 }
+
+/* Resources-only categories and search reuse the Hub's existing controls. */
+.resource-search-controls {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+.resource-search-controls input {
+  flex: 1;
+  min-width: 0;
+}
+.resource-library-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin: 24px 0;
+}
+.resource-library-tabs [role="tab"] {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 8px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.resource-library-tabs [aria-selected="true"] {
+  border-bottom-color: var(--red);
+  color: var(--ink);
+  font-weight: 700;
+}
+.resource-library-tabs [role="tab"]:focus-visible,
+.resource-library [role="tabpanel"]:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+.resource-library #resources-status:empty {
+  display: none;
+}
+.resource-list .resource-category-label {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .resource-search-controls {
+    flex-wrap: wrap;
+  }
+  .resource-search-controls input {
+    flex-basis: 100%;
+  }
+  .resource-library-tabs [role="tab"] {
+    font-size: 14px;
+  }
+}
