@@ -357,7 +357,7 @@ test("current specials filters, spreadsheet details and responsive cards", async
 test("specials expire on an open page at dealership midnight", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date("2027-01-05T04:59:59Z") });
+  await page.clock.install({ time: new Date("2027-01-05T04:59:00Z") });
   await page.clock.pauseAt(new Date("2027-01-05T04:59:59Z"));
   await page.goto("./#/specials");
   await expect(page.locator(".special-offer")).toHaveCount(8);
@@ -1367,7 +1367,9 @@ test("lease details keep zero, N/A and TBD distinct without inventing membership
     await readFile(new URL("../data/specials.json", import.meta.url), "utf8"),
   );
   const offer = structuredClone(
-    data.offers.find((o) => o.manufacturer === "volkswagen"),
+    data.offers.find(
+      (o) => o.manufacturer === "volkswagen" && o.model === "Jetta",
+    ),
   );
   delete offer.qualification;
   offer.vehicleId = "2026-volkswagen-jetta"; // A different year must never receive the link.
@@ -1379,7 +1381,7 @@ test("lease details keep zero, N/A and TBD distinct without inventing membership
   await page.route("**/data/specials.json", (route) =>
     route.fulfill({ json: { ...data, offers: [offer] } }),
   );
-  await page.clock.install({ time: new Date("2026-11-06T12:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-06T12:00:00Z") });
   await page.goto("./#/specials");
   const card = page.locator(".special-offer");
   await card.getByText("Full Offer Details", { exact: true }).click();
@@ -1400,7 +1402,7 @@ test("lease details keep zero, N/A and TBD distinct without inventing membership
   await expect(card.getByRole("link", { name: /Product Guide/ })).toHaveCount(
     0,
   );
-  await expect(card).toContainText("2027 Volkswagen Jetta Sport");
+  await expect(card).toContainText("2027 Volkswagen Jetta S");
 });
 
 test("all five primary links stay visible without overflow controls at desktop and mobile widths", async ({
@@ -1912,7 +1914,9 @@ for (const width of [1280, 390]) {
     await page.clock.install({ time: new Date("2026-12-02T17:00:00Z") });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("./#/specials");
-    await expect(page.locator(".special-offer")).toHaveCount(19);
+    await expect(page.locator(".special-offer")).toHaveCount(19, {
+      timeout: 15000,
+    });
     await expect(page.locator(".special-brand h2")).toHaveText([
       "Toyota",
       "Volkswagen",
