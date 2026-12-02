@@ -299,26 +299,26 @@ test("text-first trim cards have complete context and no reserved image space", 
 test("current specials filters, spreadsheet details and responsive cards", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date("2026-11-05T12:00:00Z") });
+  await page.clock.install({ time: new Date("2026-12-05T12:00:00Z") });
   await page.goto("./#/specials");
-  await expect(page.locator(".special-offer")).toHaveCount(16);
+  await expect(page.locator(".special-offer")).toHaveCount(19);
   await expect(
     page.getByRole("heading", { name: "Chevrolet", exact: true }),
   ).toBeVisible();
   const corolla = page.locator(".special-offer").first();
   await expect(corolla).toContainText("2027 Toyota Corolla LE");
-  await expect(corolla).toContainText("$199");
+  await expect(corolla).toContainText("$233");
   await corolla.getByText("Full Offer Details", { exact: true }).click();
   await expect(corolla.getByText("VP521000")).toBeVisible();
   await expect(corolla.getByText("T270028")).toBeVisible();
-  await expect(corolla.getByText("$211")).toBeVisible();
-  await expect(corolla.getByText("$2,287")).toBeVisible();
+  await expect(corolla.getByText("$247")).toBeVisible();
+  await expect(corolla.getByText("$2,253")).toBeVisible();
   await corolla.getByText("Full Offer Details", { exact: true }).click();
   await expect(corolla.getByText("VP521000")).not.toBeVisible();
   await page
     .getByLabel("Manufacturer", { exact: true })
     .selectOption("volkswagen");
-  await expect(page.locator(".special-offer")).toHaveCount(5);
+  await expect(page.locator(".special-offer")).toHaveCount(6);
   await expect(page.locator(".special-brand")).toHaveCount(1);
   await page.getByLabel("Manufacturer", { exact: true }).selectOption("toyota");
   await page.getByLabel("Offer Type", { exact: true }).selectOption("finance");
@@ -328,7 +328,7 @@ test("current specials filters, spreadsheet details and responsive cards", async
   await page.getByLabel("Offer Type", { exact: true }).selectOption("purchase");
   await expect(page.locator(".special-offer")).toHaveCount(0);
   await page.getByLabel("Offer Type", { exact: true }).selectOption("lease");
-  await expect(page.locator(".special-offer")).toHaveCount(4);
+  await expect(page.locator(".special-offer")).toHaveCount(5);
   const cards = page.locator(".special-offer");
   const first = await cards.nth(0).boundingBox(),
     second = await cards.nth(1).boundingBox();
@@ -351,16 +351,16 @@ test("current specials filters, spreadsheet details and responsive cards", async
     .getByRole("navigation", { name: "Primary navigation" })
     .getByRole("link", { name: "Current Specials", exact: true })
     .click();
-  await expect(cards).toHaveCount(16);
+  await expect(cards).toHaveCount(19);
 });
 
 test("specials expire on an open page at dealership midnight", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date("2026-12-01T04:59:59Z") });
-  await page.clock.pauseAt(new Date("2026-12-01T04:59:59Z"));
+  await page.clock.install({ time: new Date("2027-01-05T04:59:59Z") });
+  await page.clock.pauseAt(new Date("2027-01-05T04:59:59Z"));
   await page.goto("./#/specials");
-  await expect(page.locator(".special-offer")).toHaveCount(14);
+  await expect(page.locator(".special-offer")).toHaveCount(8);
   await page.clock.fastForward(2000);
   await expect(page.locator(".special-offer")).toHaveCount(0);
   await expect(
@@ -1360,129 +1360,6 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("November Volkswagen lease cards preserve approved cents, totals, rebates and qualifications", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-11-06T12:00:00Z") });
-  await page.goto("./#/specials");
-  await page
-    .getByLabel("Manufacturer", { exact: true })
-    .selectOption("volkswagen");
-  await page.getByLabel("Offer Type", { exact: true }).selectOption("lease");
-  const cards = page.locator(".special-offer");
-  await expect(cards).toHaveCount(5);
-  const rows = [
-    [
-      "2027 Volkswagen Jetta Sport",
-      "$373.25",
-      "$500",
-      false,
-      "2027-volkswagen-jetta",
-    ],
-    [
-      "2027 Volkswagen Taos S",
-      "$405.00",
-      "$500",
-      false,
-      "2027-volkswagen-taos",
-    ],
-    [
-      "2026 Volkswagen Tiguan S",
-      "$409.83",
-      "$1,950",
-      true,
-      "2026-volkswagen-tiguan",
-    ],
-    [
-      "2026 Volkswagen Atlas Cross Sport SE",
-      "$560.40",
-      "$4,750",
-      true,
-      "2026-volkswagen-atlas-cross-sport",
-    ],
-    [
-      "2026 Volkswagen Atlas SE",
-      "$572.60",
-      "$1,250",
-      true,
-      "2026-volkswagen-atlas",
-    ],
-  ];
-  for (const [name, payment, rebate, costco, guide] of rows) {
-    const card = cards.filter({
-      has: page.getByRole("heading", { name, exact: true }),
-    });
-    await expect(card.locator(".special-payment")).toHaveText(
-      `${payment} / month`,
-    );
-    await expect(card).toContainText(
-      "Total out of pocket (due at signing)$2,000",
-    );
-    await expect(card).toContainText(`Rebate included in payment${rebate}`);
-    await expect(card).toContainText("36 months");
-    await expect(card).toContainText("10,000 miles");
-    await expect(card).toContainText("Nov 30, 2026");
-    await expect(card.locator("p > strong")).toHaveText(
-      costco ? "Costco Executive Membership Required" : "Everyone Qualifies",
-    );
-    await expect(card).toContainText(
-      "Lease payments subject to approved credit through the applicable leasing company. Not all customers will qualify.",
-    );
-    await card.getByText("Full Offer Details", { exact: true }).click();
-    for (const label of [
-      "Stock number",
-      "VIN",
-      "MSRP",
-      "Selling price",
-      "Leasing company",
-      "Payment including tax",
-      "Down payment",
-      "Lienholder",
-      "Residual value",
-      "Residual percentage",
-      "Money factor",
-      "Acquisition fee",
-      "Disposition fee",
-      "Security deposit",
-      "Credit tier",
-    ])
-      await expect(
-        card
-          .locator(".special-details > div")
-          .filter({
-            has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }),
-          })
-          .locator("dd"),
-      ).toHaveText("TBD");
-    await expect(card).not.toContainText("Volkswagen Credit");
-    await expect(card).toContainText(
-      "Rebates are already reflected in the monthly payment",
-    );
-    await expect(
-      card.getByRole("link", { name: /Product Guide/ }),
-    ).toHaveAttribute("href", `#/model/${guide}`);
-  }
-  const first = await cards.nth(0).boundingBox(),
-    second = await cards.nth(1).boundingBox();
-  expect(first.y).toBe(second.y);
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    const a = await cards.nth(0).boundingBox(),
-      b = await cards.nth(1).boundingBox();
-    expect(b.y).toBeGreaterThan(a.y + a.height);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-  }
-  await cards
-    .first()
-    .getByRole("link", { name: /Product Guide/ })
-    .click();
-  await expect(page.locator("h1")).toHaveText("Jetta 1.5T");
-});
-
 test("lease details keep zero, N/A and TBD distinct without inventing membership or guide matches", async ({
   page,
 }) => {
@@ -2026,207 +1903,76 @@ test("Full training links use the corresponding module PDF in a new tab when sup
 });
 
 for (const width of [1280, 390]) {
-  test(`November Chevrolet lease offers preserve down-payment labels and qualifications at ${width}px`, async ({
+  test(`All December lease cards display prices and disclosures at ${width}px`, async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date("2026-11-10T17:00:00Z") });
+    const { offers } = JSON.parse(
+      await readFile(new URL("../data/specials.json", import.meta.url), "utf8"),
+    );
+    await page.clock.install({ time: new Date("2026-12-02T17:00:00Z") });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("./#/specials");
-    await expect(page.locator(".special-offer")).toHaveCount(16);
+    await expect(page.locator(".special-offer")).toHaveCount(19);
     await expect(page.locator(".special-brand h2")).toHaveText([
       "Toyota",
       "Volkswagen",
       "Chevrolet",
     ]);
-    await page
-      .getByLabel("Manufacturer", { exact: true })
-      .selectOption("chevrolet");
-    const cards = page.locator(".special-offer");
-    await expect(cards).toHaveCount(7);
-    const rows = [
-      [
-        "Silverado Crew Cab 2FL 4x4",
-        "$189",
-        "$999",
-        "$54,095",
-        24,
-        "GM Financial",
-        "A+",
-        "Nov 30, 2026",
-        "Chevrolet Lease Loyalty required.",
-      ],
-      [
-        "Equinox LT FWD, Previous CTP",
-        "$239",
-        "$999",
-        "$33,170",
-        36,
-        "GM Financial",
-        "A+",
-        "Nov 30, 2026",
-        "Lease Loyalty or Lease Conquest required.",
-      ],
-      [
-        "Trax LS",
-        "$239",
-        "$1,999",
-        "$25,150",
-        36,
-        "MSUFCU",
-        "Super Tier",
-        "Nov 15, 2026",
-        "Lease Loyalty or Lease Conquest required.",
-      ],
-      [
-        "Blazer LT FWD",
-        "$249",
-        "$1,999",
-        "$38,815",
-        24,
-        "GM Financial",
-        "A+",
-        "Nov 30, 2026",
-        "Lease Loyalty or Lease Conquest required.",
-      ],
-      [
-        "Colorado 4x4 Work Truck",
-        "$288",
-        "$2,799",
-        "$41,175",
-        36,
-        "GM Financial",
-        "A+",
-        "Nov 30, 2026",
-        "Lease Loyalty or Lease Conquest required.",
-      ],
-      [
-        "Equinox EV LT2, Previous CTP",
-        "$369",
-        "$3,899",
-        "$43,690",
-        24,
-        "GM Financial",
-        "A+",
-        "Nov 30, 2026",
-        "Chevrolet EV Lease Loyalty required.",
-      ],
-      [
-        "Traverse AWD LT",
-        "$459",
-        "$2,799",
-        "$47,505",
-        36,
-        "MSUFCU",
-        "Super Tier",
-        "Nov 15, 2026",
-        "Lease Loyalty or Lease Conquest required.",
-      ],
-    ];
-    const field = (card, label) =>
-      card
-        .locator(".special-facts > div")
-        .filter({
-          has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }),
-        })
-        .locator("dd");
-    for (const [
-      name,
-      payment,
-      down,
-      msrp,
-      term,
-      lender,
-      tier,
-      expires,
-      loyalty,
-    ] of rows) {
-      const card = cards.filter({
-        has: page.getByRole("heading", {
-          name: `2026 Chevrolet ${name}`,
-          exact: true,
-        }),
-      });
+    const brands = {
+      toyota: "Toyota",
+      volkswagen: "Volkswagen",
+      chevrolet: "Chevrolet",
+    };
+    const dates = {
+      toyota: "Dec 31, 2026",
+      volkswagen: "Jan 3, 2027",
+      chevrolet: "Jan 4, 2027",
+    };
+    const money = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+    });
+    for (const offer of offers) {
+      const card = page.locator(`[data-offer-id="${offer.id}"]`);
+      await expect(card.getByRole("heading")).toHaveText(
+        `${offer.year} ${brands[offer.manufacturer]} ${offer.model} ${offer.trim}`,
+      );
+      await expect(card.locator(".eyebrow")).toHaveText("Lease");
       await expect(card.locator(".special-payment")).toHaveText(
-        `${payment} / month`,
+        `${money.format(offer.monthlyPayment)} / month`,
       );
       await expect(card).toContainText(
-        "GM Employee or Eligible Family Member pricing required.",
+        `Total out of pocket (due at signing)${money.format(offer.dueAtSigning)}`,
       );
+      await expect(card).toContainText(`${offer.termMonths} months`);
+      await expect(card).toContainText("10,000 miles");
+      await expect(card).toContainText(dates[offer.manufacturer]);
+      await card.getByText("Full Offer Details", { exact: true }).click();
+      await expect(card).toContainText(`Stock number${offer.stockNumber}`);
+      await expect(card).toContainText(`Lender${offer.lender}`);
       await expect(card).toContainText(
-        `${lender} ${tier} credit approval required.`,
+        `Payment including tax${money.format(offer.paymentIncludingTax)}`,
       );
-      await expect(card.locator(":scope > .special-facts")).toContainText(
-        `Down payment${down}`,
-      );
-      await expect(
-        card.locator(":scope > .special-facts dt"),
-      ).not.toContainText(["Due at signing"]);
-      await expect(field(card, "Lease term")).toHaveText(`${term} months`);
-      await expect(field(card, "Annual mileage")).toHaveText("10,000 miles");
-      await expect(field(card, "Expiration date")).toHaveText(expires);
-      await card.getByText("Full Offer Details", { exact: true }).click();
-      await expect(field(card, "MSRP")).toHaveText(msrp);
-      await expect(field(card, "Leasing company")).toHaveText(lender);
-      await expect(field(card, "Security deposit")).toHaveText("$0");
-      await expect(field(card, "Credit tier")).toHaveText(tier);
-      await expect(card.locator("details")).toContainText(loyalty);
-      await expect(card.locator("details")).toContainText(
-        "GM Rewards Credit Card signup and a minimum $1,000 charge to the card at delivery required.",
-      );
-      await expect(card.locator("details")).toContainText(
-        "Tax, title, CVR, and documentation fees are additional.",
-      );
-      await expect(card.locator("details")).toContainText(
-        "those totals have not been provided",
-      );
-      await expect(
-        card.getByRole("link", { name: /Product Guide/ }),
-      ).toHaveCount(0);
-      await card.getByText("Full Offer Details", { exact: true }).click();
+      if (offer.notes)
+        await expect(card).toContainText(
+          `Qualifications / notes${offer.notes}`,
+        );
+      else
+        await expect(card.getByText("Qualifications / notes")).toHaveCount(0);
+      await expect(card).not.toContainText(/MSRP|Purchase price|APR/);
+      if (offer.vehicleId)
+        await expect(
+          card.getByRole("link", { name: /Product Guide/ }),
+        ).toHaveAttribute("href", `#/model/${offer.vehicleId}`);
     }
-    const a = await cards.nth(0).boundingBox(),
-      b = await cards.nth(1).boundingBox();
-    if (width > 760) expect(a.y).toBe(b.y);
-    else expect(b.y).toBeGreaterThan(a.y + a.height);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page
-      .getByLabel("Offer Type", { exact: true })
-      .selectOption("finance");
-    await expect(cards).toHaveCount(0);
-    await expect(
-      page.getByText("No current finance offers are available for Chevrolet."),
-    ).toBeVisible();
   });
 }
-
-test("November 15 Chevrolet offers disappear at midnight while later offers remain", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-11-16T04:59:59Z") });
-  await page.clock.pauseAt(new Date("2026-11-16T04:59:59Z"));
-  await page.goto("./#/specials");
-  await page
-    .getByLabel("Manufacturer", { exact: true })
-    .selectOption("chevrolet");
-  await expect(page.locator(".special-offer")).toHaveCount(7);
-  await page.clock.fastForward(2000);
-  await expect(page.locator(".special-offer")).toHaveCount(5);
-  await expect(
-    page.getByRole("heading", { name: "2026 Chevrolet Trax LS", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", {
-      name: "2026 Chevrolet Traverse AWD LT",
-      exact: true,
-    }),
-  ).toHaveCount(0);
-  await page.getByLabel("Manufacturer", { exact: true }).selectOption("");
-  await expect(page.locator(".special-offer")).toHaveCount(14);
-});
 
 for (const width of [1280, 390]) {
   test(`Six-model Toyota expansion compares HEV, PHEV and gasoline without mixed ratings at ${width}px`, async ({
