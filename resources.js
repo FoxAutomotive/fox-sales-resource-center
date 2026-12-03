@@ -46,24 +46,81 @@ export function fullTrainingHTML(resource) {
 export const isTrainingDocumentPath = (path) =>
   typeof path === "string" &&
   /^assets\/training\/ai\/[a-zA-Z0-9_-]+\.(pdf|png)$/.test(path);
+export const isResourceFilePath = (path) =>
+  typeof path === "string" &&
+  /^assets\/(?:training\/ai|resources\/[a-z0-9-]+)\/[a-zA-Z0-9_-]+\.(pdf|png)$/.test(
+    path,
+  );
+export const resourceDocumentPath = (resource) =>
+  resource.file || resource.trainingDocument;
 export function trainingDocumentHTML(resource) {
-  return isTrainingDocumentPath(resource.trainingDocument)
-    ? `<a class="button secondary" href="${escape(resource.trainingDocument)}" target="_blank" rel="noopener">View Training</a>`
+  const file = resourceDocumentPath(resource);
+  const label =
+    resource.type === "quick-guide"
+      ? "View Quick Guide"
+      : resource.category === "forms-documents"
+        ? "View Document"
+        : "View Training";
+  return isResourceFilePath(file)
+    ? `<a class="button secondary" href="${escape(file)}" target="_blank" rel="noopener">${label}</a>`
     : "";
 }
 export function publishedResources(data) {
   return data.resources.filter((resource) => resource.published === true);
 }
-export function resourceGroups(data) {
-  const published = publishedResources(data);
-  return data.categories
-    .map((category) => ({
-      ...category,
-      resources: published
-        .filter((resource) => resource.category === category.id)
-        .sort((a, b) => (a.moduleNumber || 0) - (b.moduleNumber || 0)),
-    }))
-    .filter((category) => category.resources.length);
+export function resourceLocation(data, resource) {
+  const category = data.categories.find((c) => c.id === resource.category);
+  const group = data.groups?.find((g) => g.id === resource.group) || category;
+  return { category, group };
+}
+const searchable = (value) =>
+  String(value)
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+export function resourceGroups(data, { category = null, query = "" } = {}) {
+  const words = searchable(query).trim().split(/\s+/).filter(Boolean);
+  const grouped = new Map();
+  for (const resource of publishedResources(data)) {
+    if (!words.length && category && resource.category !== category) continue;
+    const haystack = searchable(
+      [resource.title, resource.description, ...(resource.keywords || [])].join(
+        " ",
+      ),
+    );
+    if (
+      !words.every((word) =>
+        word.length <= 2
+          ? haystack.split(/[^\p{L}\p{N}]+/u).includes(word)
+          : haystack.includes(word),
+      )
+    )
+      continue;
+    const location = resourceLocation(data, resource);
+    if (!location.group) continue;
+    const key = `${location.category.id}:${location.group.id}`;
+    if (!grouped.has(key))
+      grouped.set(key, {
+        ...location.group,
+        category: location.category.id,
+        categoryName: location.category.name,
+        resources: [],
+      });
+    grouped.get(key).resources.push(resource);
+  }
+  const order = [...(data.groups || []), ...data.categories].map((g) => g.id);
+  return [...grouped.values()]
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    .map((group) => ({
+      ...group,
+      resources: group.resources.sort(
+        (a, b) => (a.moduleNumber || Infinity) - (b.moduleNumber || Infinity),
+      ),
+    }));
+}
+export function resourceCardHTML(resource, categoryLabel = "") {
+  const file = resourceDocumentPath(resource);
+  return `<article>${categoryLabel ? `<p class="resource-category-label">${escape(categoryLabel)}</p>` : ""}<h3><a class="text-link" href="${file ? escape(file) : `#/resources/${escape(resource.id)}`}"${file ? ' target="_blank" rel="noopener"' : ""}>${escape(resource.title)}</a></h3><p>${escape(resource.description)}</p>${resource.moduleNumber ? `<div class="resource-catalog-actions"><a class="text-link" href="#/resources/${escape(resource.id)}">Read Quick Guide</a><a class="text-link" href="#/resources/${escape(resource.id)}?print">Print Quick Guide</a>${fullTrainingHTML(resource)}</div>` : file ? `<div class="resource-catalog-actions">${trainingDocumentHTML(resource)}</div>` : ""}</article>`;
 }
 export function resourceContentHTML(blocks, level = 2) {
   return blocks
@@ -122,6 +179,21 @@ export function validateResources(data) {
   identifiers(data.resources, "resource");
   for (const category of data.categories)
     check(text(category.name), "Resources: category name required");
+  if (data.groups !== undefined) {
+    if (
+      !Array.isArray(data.groups) ||
+      data.groups.some((g) => !g || typeof g !== "object")
+    )
+      return ["Resources: invalid groups"];
+    identifiers(data.groups, "group");
+    for (const group of data.groups) {
+      check(text(group.name), "Resources: group name required");
+      check(
+        data.categories.some((c) => c.id === group.category),
+        "Resources: unknown group category",
+      );
+    }
+  }
   function blocks(items, depth = 0) {
     if (!Array.isArray(items) || !items.length || depth > 5) {
       errors.push("Resources: invalid/empty content or excessive nesting");
@@ -211,6 +283,41 @@ export function validateResources(data) {
       data.categories.some((category) => category.id === resource.category),
       "Resources: unknown category",
     );
+    if (resource.group !== undefined)
+      check(
+        data.groups?.some(
+          (g) => g.id === resource.group && g.category === resource.category,
+        ),
+        "Resources: invalid resource group/category",
+      );
+    if (resource.keywords !== undefined)
+      check(
+        Array.isArray(resource.keywords) && resource.keywords.every(text),
+        "Resources: invalid keywords",
+      );
+    if (resource.type !== undefined)
+      check(
+        [
+          "page",
+          "training-module",
+          "training-document",
+          "quick-guide",
+          "document",
+        ].includes(resource.type),
+        "Resources: invalid resource type",
+      );
+    if (resource.file !== undefined) {
+      check(
+        isResourceFilePath(resource.file),
+        "Resources: invalid document path",
+      );
+      check(
+        resource.trainingDocument === undefined &&
+          resource.content === undefined &&
+          resource.moduleNumber === undefined,
+        "Resources: ambiguous document destination",
+      );
+    }
     if (resource.revisedOn !== undefined)
       check(
         /^\d{4}-\d{2}-\d{2}$/.test(resource.revisedOn) &&
@@ -249,7 +356,7 @@ export function validateResources(data) {
         resource.content === undefined,
         "Resources: document training must use the original file, not rewritten content",
       );
-    } else blocks(resource.content);
+    } else if (resource.file === undefined) blocks(resource.content);
   }
   return errors;
 }

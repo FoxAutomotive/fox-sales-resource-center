@@ -1,5 +1,7 @@
 import {
   resourceGroups,
+  resourceCardHTML,
+  resourceDocumentPath,
   fullTrainingHTML,
   trainingDocumentHTML,
   publishedResources,
@@ -958,6 +960,95 @@ async function specialsPage() {
     };
   }
 }
+function renderResourceLibrary(data, main) {
+  const params = new URLSearchParams(location.hash.split("?")[1]);
+  let selected = data.categories.some((c) => c.id === params.get("category"))
+    ? params.get("category")
+    : data.categories[0].id;
+  main.innerHTML = `<div class="content page-content resource-library">${breadcrumbs([{ label: "Resources" }])}<div class="page-heading"><h1>Resources</h1><p>Training materials, dealership procedures, forms, and reference documents.</p></div><form role="search" aria-label="Resources" id="resources-search-form"><label for="resource-search">Search resources</label><div class="resource-search-controls"><input id="resource-search" class="standalone-input" type="search" placeholder="Search titles, descriptions, or keywords" autocomplete="off"><button type="button" class="button secondary" id="clear-resource-search">Clear search</button></div><p class="muted">Search finds resources across all three categories.</p></form><div class="resource-library-tabs" role="tablist" aria-label="Resource categories">${data.categories.map((c) => `<button type="button" role="tab" id="resource-tab-${escape(c.id)}" aria-controls="resource-panel-${escape(c.id)}" data-resource-category="${escape(c.id)}">${escape(c.name)}</button>`).join("")}</div><p id="resources-status" role="status"></p><div id="resource-search-results" role="region" aria-label="Search results across all categories" hidden></div>${data.categories.map((c) => `<div role="tabpanel" id="resource-panel-${escape(c.id)}" aria-labelledby="resource-tab-${escape(c.id)}" tabindex="0" hidden></div>`).join("")}</div>`;
+  const input = $("#resource-search");
+  input.value = params.get("q") || "";
+  const tabs = [...main.querySelectorAll("[data-resource-category]")];
+  const groupsHTML = (groups, searching) =>
+    groups
+      .map(
+        (group) =>
+          `<section class="section-block"><h2>${escape(group.name)}</h2>${group.description ? `<p>${escape(group.description)}</p>` : ""}<div class="resource-list">${group.resources.map((resource) => resourceCardHTML(resource, searching ? group.categoryName : "")).join("")}</div></section>`,
+      )
+      .join("");
+  const render = () => {
+    const query = input.value.trim();
+    const groups = resourceGroups(data, { category: selected, query });
+    for (const tab of tabs) {
+      const active = tab.dataset.resourceCategory === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+    for (const category of data.categories) {
+      const panel = $(`#resource-panel-${category.id}`);
+      panel.hidden = !!query || category.id !== selected;
+      panel.innerHTML = panel.hidden
+        ? ""
+        : groupsHTML(groups, false) ||
+          `<p class="resource-empty">${escape(category.emptyMessage || "No resources are available in this category yet.")}</p>`;
+    }
+    const results = $("#resource-search-results");
+    results.hidden = !query;
+    results.innerHTML = query
+      ? groupsHTML(groups, true) ||
+        `<p class="resource-empty">No resources match your search. Try another term or clear the search to browse categories.</p>`
+      : "";
+    const count = groups.reduce((n, g) => n + g.resources.length, 0);
+    $("#resources-status").textContent = query
+      ? `${count} ${count === 1 ? "result" : "results"} across all categories.`
+      : "";
+    $("#clear-resource-search").disabled = !input.value;
+    const state = new URLSearchParams();
+    if (selected !== data.categories[0].id) state.set("category", selected);
+    if (query) state.set("q", query);
+    history.replaceState(
+      null,
+      "",
+      `#/resources${state.size ? `?${state}` : ""}`,
+    );
+  };
+  const select = (tab) => {
+    selected = tab.dataset.resourceCategory;
+    input.value = "";
+    render();
+  };
+  for (const [index, tab] of tabs.entries()) {
+    tab.onclick = () => select(tab);
+    tab.onkeydown = (event) => {
+      const next =
+        event.key === "ArrowRight"
+          ? (index + 1) % tabs.length
+          : event.key === "ArrowLeft"
+            ? (index - 1 + tabs.length) % tabs.length
+            : event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? tabs.length - 1
+                : null;
+      if (next === null) return;
+      event.preventDefault();
+      select(tabs[next]);
+      tabs[next].focus();
+    };
+  }
+  input.oninput = render;
+  $("#resources-search-form").onsubmit = (event) => {
+    event.preventDefault();
+    render();
+  };
+  $("#clear-resource-search").onclick = () => {
+    input.value = "";
+    render();
+    input.focus();
+  };
+  render();
+}
+
 async function resourcesPage(id, generation) {
   nav("/resources");
   document.title = "Resources · Fox Automotive";
@@ -979,19 +1070,18 @@ async function resourcesPage(id, generation) {
         return;
       }
       document.title = `${resource.title} · Fox Automotive`;
-      main.innerHTML = `<div class="content page-content resource-page${resource.moduleNumber ? " quick-guide-page" : ""}"><div class="resource-actions"><a class="text-link" href="#/resources">← Back to Resources</a>${resource.trainingDocument ? "" : '<button class="button secondary" id="print-resource" type="button">Print / Save as PDF</button>'}${fullTrainingHTML(resource)}${trainingDocumentHTML(resource)}</div><article class="resource-document"><header class="resource-document-header"><p class="eyebrow">${resource.moduleNumber ? "FOX AUTOMOTIVE SALES PLAYBOOK" : "FOX AUTOMOTIVE"}</p><h1>${escape(resource.heading)}</h1>${resource.subtitle ? `<p class="resource-subtitle">${escape(resource.subtitle)}</p>` : ""}${resource.revisedOn ? `<p class="muted">Revised ${date(resource.revisedOn)}</p>` : ""}</header>${resource.trainingDocument ? `<p>${escape(resource.description)}</p><p class="muted">Open the original training document in a new tab to print or save it using your browser.</p>` : resourceContentHTML(resource.content)}</article></div>`;
+      main.innerHTML = `<div class="content page-content resource-page${resource.moduleNumber ? " quick-guide-page" : ""}"><div class="resource-actions"><a class="text-link" href="#/resources">← Back to Resources</a>${resourceDocumentPath(resource) ? "" : '<button class="button secondary" id="print-resource" type="button">Print / Save as PDF</button>'}${fullTrainingHTML(resource)}${trainingDocumentHTML(resource)}</div><article class="resource-document"><header class="resource-document-header"><p class="eyebrow">${resource.moduleNumber ? "FOX AUTOMOTIVE SALES PLAYBOOK" : "FOX AUTOMOTIVE"}</p><h1>${escape(resource.heading)}</h1>${resource.subtitle ? `<p class="resource-subtitle">${escape(resource.subtitle)}</p>` : ""}${resource.revisedOn ? `<p class="muted">Revised ${date(resource.revisedOn)}</p>` : ""}</header>${resourceDocumentPath(resource) ? `<p>${escape(resource.description)}</p><p class="muted">Open the original document in a new tab to print or save it using your browser.</p>` : resourceContentHTML(resource.content)}</article></div>`;
       if ($("#print-resource"))
         $("#print-resource").onclick = () => window.print();
       if (
-        !resource.trainingDocument &&
+        !resourceDocumentPath(resource) &&
         new URLSearchParams(location.hash.split("?")[1]).has("print")
       ) {
         await document.fonts.ready;
         if (generation === resourceGeneration) window.print();
       }
     } else {
-      const groups = resourceGroups(data);
-      main.innerHTML = `<div class="content page-content resource-library">${breadcrumbs([{ label: "Resources" }])}<div class="page-heading"><h1>Resources</h1><p>Training materials, dealership procedures, forms, and reference documents.</p></div>${groups.length ? groups.map((group) => `<section class="section-block"><h2>${escape(group.name)}</h2>${group.description ? `<p>${escape(group.description)}</p>` : ""}<div class="resource-list">${group.resources.map((resource) => `<article><h3><a class="text-link" href="${resource.trainingDocument ? escape(resource.trainingDocument) : `#/resources/${escape(resource.id)}`}"${resource.trainingDocument ? ' target="_blank" rel="noopener"' : ""}>${escape(resource.title)}</a></h3><p>${escape(resource.description)}</p>${resource.moduleNumber ? `<div class="resource-catalog-actions"><a class="text-link" href="#/resources/${escape(resource.id)}">Read Quick Guide</a><a class="text-link" href="#/resources/${escape(resource.id)}?print">Print Quick Guide</a>${fullTrainingHTML(resource)}</div>` : resource.trainingDocument ? `<div class="resource-catalog-actions">${trainingDocumentHTML(resource)}</div>` : ""}</article>`).join("")}</div></section>`).join("") : `<p>No published resources are available.</p>`}</div>`;
+      renderResourceLibrary(data, main);
     }
   } catch {
     if (generation !== resourceGeneration) return;

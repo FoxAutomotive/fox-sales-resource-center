@@ -1,4 +1,8 @@
-import { validateResources, isTrainingDocumentPath } from "../resources.js";
+import {
+  validateResources,
+  isResourceFilePath,
+  resourceDocumentPath,
+} from "../resources.js";
 import { validateSpecials } from "../specials.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -503,12 +507,13 @@ export async function validateFiles() {
     }
   }
   for (const resource of resources.resources) {
-    if (!isTrainingDocumentPath(resource.trainingDocument)) continue;
+    const documentPath = resourceDocumentPath(resource);
+    if (!isResourceFilePath(documentPath)) continue;
     try {
       const file = await readFile(
-        new URL(`../${resource.trainingDocument}`, import.meta.url),
+        new URL(`../${documentPath}`, import.meta.url),
       );
-      const valid = resource.trainingDocument.endsWith(".pdf")
+      const valid = documentPath.endsWith(".pdf")
         ? file.subarray(0, 5).toString() === "%PDF-"
         : file
             .subarray(0, 8)
